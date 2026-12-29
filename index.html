@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Fridge Detective</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: ui-rounded, "Hiragino Maru Gothic ProN", "Hiragino Sans",
+      "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #14324a;
+    min-height: 100dvh;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(255,213,79,.55) 0 34px, transparent 35px),
+      radial-gradient(circle at 92% 18%, rgba(255,138,128,.45) 0 26px, transparent 27px),
+      radial-gradient(circle at 85% 88%, rgba(100,221,255,.5) 0 40px, transparent 41px),
+      radial-gradient(rgba(20,90,120,.10) 2px, transparent 2.6px),
+      linear-gradient(165deg, #b3ecff 0%, #d9fbec 55%, #fff6d8 100%);
+    background-size: auto, auto, auto, 26px 26px, auto;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    overflow-x: hidden;
+  }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #ff7a59; outline-offset: 2px; }
+
+  .app {
+    max-width: 540px; margin: 0 auto;
+    padding: 10px 14px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 100dvh;
+  }
+
+  /* ---------- header ---------- */
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  h1 {
+    margin: 0; font-size: clamp(26px, 7.4vw, 38px); line-height: 1.05; font-weight: 900;
+    letter-spacing: .2px; color: #0d3550;
+    text-shadow: 2.5px 2.5px 0 #ffd54f;
+  }
+  h1 .mag { display: inline-block; animation: bob 2.2s ease-in-out infinite; text-shadow: none; }
+  html[lang="ja"] h1, html[lang="ko"] h1 {
+    font-size: clamp(23px, 6.6vw, 33px); white-space: nowrap; padding-top: 6px;
+  }
+  @keyframes bob { 0%,100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-3px); } }
+  .subtitle { margin: 3px 0 0; font-size: clamp(12.5px, 3.6vw, 15px); font-weight: 700; color: #2c5f7c; }
+  .langs {
+    display: flex; flex: none; background: rgba(255,255,255,.85);
+    border: 2.5px solid #0d3550; border-radius: 999px; padding: 3px; gap: 2px;
+    box-shadow: 2px 3px 0 rgba(13,53,80,.9);
+  }
+  .langs button {
+    border: 0; background: transparent; border-radius: 999px;
+    min-height: 36px; padding: 4px 10px; font-size: 13px; font-weight: 800; color: #2c5f7c;
+  }
+  .langs button[aria-pressed="true"] { background: #0d3550; color: #fff; }
+
+  /* ---------- fridge ---------- */
+  .fridge-zone { position: relative; display: flex; justify-content: center; }
+  .fridge {
+    position: relative;
+    width: min(350px, 88vw);
+    height: clamp(178px, 26.5dvh, 238px);
+    background: linear-gradient(150deg, #2dd4bf, #0d9488 70%);
+    border: 4px solid #0b3b4f; border-radius: 24px;
+    box-shadow: 0 10px 0 rgba(11,59,79,.28), 0 22px 34px rgba(11,59,79,.25);
+    display: flex; padding: 12px 10px 14px 12px; gap: 8px;
+  }
+  .fridge::after { /* feet */
+    content: ""; position: absolute; left: 26px; right: 26px; bottom: -13px; height: 10px;
+    background:
+      linear-gradient(#0b3b4f,#0b3b4f) left / 34px 100% no-repeat,
+      linear-gradient(#0b3b4f,#0b3b4f) right / 34px 100% no-repeat;
+    border-radius: 0 0 6px 6px;
+  }
+  .cavity {
+    position: relative; flex: 1;
+    background: linear-gradient(180deg, #f2fdff, #d9f4fb 80%);
+    border: 3px solid #0b3b4f; border-radius: 16px; overflow: hidden;
+  }
+  .cavity .lamp {
+    position: absolute; top: 7px; left: 50%; transform: translateX(-50%);
+    width: 44px; height: 12px; border-radius: 999px; background: #fff7ae;
+    box-shadow: 0 0 22px 10px rgba(255,240,150,.85); z-index: 1;
+  }
+  .shelf {
+    position: absolute; left: 6px; right: 6px; height: 7px; border-radius: 99px;
+    background: linear-gradient(180deg, #bfe9f5, #8fd3e8);
+    border: 1.5px solid rgba(11,59,79,.35); z-index: 1;
+  }
+  .shelf.s1 { top: 38%; } .shelf.s2 { top: 71%; }
+  .crisper {
+    position: absolute; left: 8px; right: 8px; bottom: 6px; height: 15%;
+    background: rgba(167,243,208,.65); border: 2px dashed rgba(13,148,136,.55);
+    border-radius: 10px; z-index: 0;
+  }
+  .temp {
+    position: absolute; top: 6px; right: 8px; z-index: 3;
+    background: #0b3b4f; color: #7df9ff; font-weight: 900; font-size: 12px;
+    padding: 2px 8px; border-radius: 8px; letter-spacing: 1px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  .slot {
+    position: absolute; z-index: 2; width: 62px; margin-left: -31px;
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+    pointer-events: none;
+  }
+  .slot .disc {
+    width: 50px; height: 50px; border-radius: 50%;
+    border: 2.5px dashed rgba(44,95,124,.4); background: rgba(255,255,255,.45);
+    display: grid; place-items: center; font-size: 31px; line-height: 1;
+    transition: background .2s, border-color .2s;
+  }
+  .slot.filled .disc {
+    border: 2.5px solid #0b3b4f; background: #fff;
+    box-shadow: 0 4px 0 rgba(11,59,79,.35);
+  }
+  .slot .tag {
+    margin-top: 2px; font-size: 9.5px; font-weight: 800; color: #0d3550;
+    background: rgba(255,255,255,.9); border-radius: 99px; padding: 0 6px;
+    max-width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    opacity: 0; transform: translateY(-2px); transition: opacity .2s, transform .2s;
+  }
+  .slot.filled .tag { opacity: 1; transform: none; }
+  .slot.pop .disc { animation: pop .45s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes pop { 0% { transform: scale(.3) rotate(-14deg); } 60% { transform: scale(1.22) rotate(6deg); } 100% { transform: scale(1); } }
+  .slot.p0 { left: 27%; top: 9%; }  .slot.p1 { left: 73%; top: 9%; }
+  .slot.p2 { left: 27%; top: 42%; } .slot.p3 { left: 73%; top: 42%; }
+  .slot.p4 { left: 50%; top: 70%; }
+  .slot.p4 .disc { width: 44px; height: 44px; font-size: 27px; }
+  .slot.p4 .tag { position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); }
+
+  .door {
+    width: 58px; flex: none; position: relative;
+    background: linear-gradient(180deg, #99f6e4, #5eead4);
+    border: 3px solid #0b3b4f; border-radius: 14px;
+    transform-origin: left center;
+    display: flex; flex-direction: column; justify-content: space-evenly; padding: 8px 6px;
+  }
+  .pocket {
+    background: rgba(255,255,255,.55); border: 2px solid rgba(11,59,79,.5);
+    border-radius: 8px; text-align: center; font-size: 19px; padding: 2px 0; line-height: 1.25;
+  }
+  .scanline {
+    position: absolute; left: 4px; right: 4px; height: 5px; border-radius: 99px; z-index: 5;
+    background: #ff5252; box-shadow: 0 0 16px 5px rgba(255,82,82,.75);
+    top: 4%; opacity: 0; pointer-events: none;
+  }
+  .fridge.scanning .scanline { opacity: 1; animation: scan .55s ease-in-out infinite alternate; }
+  @keyframes scan { from { top: 4%; } to { top: 93%; } }
+  .fridge.scanning .slot.filled .disc { animation: wiggle .3s ease-in-out infinite alternate; }
+  @keyframes wiggle { from { transform: rotate(-6deg) scale(1.05); } to { transform: rotate(6deg) scale(1.12); } }
+  .scan-label {
+    position: absolute; z-index: 6; left: 50%; top: 50%;
+    transform: translate(-50%,-50%) rotate(-4deg) scale(.6);
+    background: #ff5252; color: #fff; font-weight: 900; font-size: 19px;
+    padding: 7px 16px; border-radius: 12px; border: 3px solid #0b3b4f;
+    box-shadow: 3px 4px 0 rgba(11,59,79,.9); opacity: 0; pointer-events: none; white-space: nowrap;
+  }
+  .fridge.scanning .scan-label { opacity: 1; transform: translate(-50%,-50%) rotate(-4deg) scale(1); transition: transform .18s cubic-bezier(.2,1.8,.4,1), opacity .15s; }
+
+  .flyer { position: fixed; z-index: 60; pointer-events: none; font-size: 34px; line-height: 1; will-change: transform; }
+
+  /* ---------- counter + grid ---------- */
+  .counter {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    font-weight: 900; font-size: 15px; color: #0d3550; min-height: 24px;
+  }
+  .dots { display: flex; gap: 5px; }
+  .dots i {
+    width: 13px; height: 13px; border-radius: 50%;
+    border: 2.5px solid #0d3550; background: rgba(255,255,255,.7);
+    transition: background .15s, transform .15s;
+  }
+  .dots i.on { background: #ff7a59; transform: scale(1.18); }
+
+  .grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    flex: 1; grid-template-rows: repeat(3, minmax(70px, 1fr));
+  }
+  @media (max-width: 380px) {
+    .grid { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(4, minmax(62px, 1fr)); }
+  }
+  .card {
+    position: relative; border: 3px solid rgba(13,53,80,.85); border-radius: 16px;
+    background: rgba(255,255,255,.92); color: #14324a;
+    padding: 7px 2px 6px; min-height: 70px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    box-shadow: 0 3px 0 rgba(13,53,80,.55);
+    transition: transform .13s, background .13s, box-shadow .13s;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  .card .emo { font-size: clamp(27px, 8vw, 34px); line-height: 1.1; }
+  .card .nm { font-size: clamp(11px, 3.2vw, 13.5px); font-weight: 800; line-height: 1.15; text-align: center; }
+  .card:active { transform: scale(.94); }
+  .card.sel {
+    background: var(--tint); border-color: #0d3550;
+    transform: translateY(-3px) rotate(-1.2deg);
+    box-shadow: 0 6px 0 rgba(13,53,80,.8), 0 0 0 3px #ffd54f;
+  }
+  .card.sel .emo { animation: bounce .5s cubic-bezier(.2,1.8,.4,1); }
+  @keyframes bounce { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-9px) scale(1.18) rotate(-6deg); } 100% { transform: translateY(0) scale(1); } }
+  .card .num {
+    position: absolute; top: -8px; right: -6px; width: 23px; height: 23px;
+    border-radius: 50%; background: #ff5252; color: #fff; border: 2.5px solid #0d3550;
+    font-size: 13px; font-weight: 900; display: none; place-items: center; z-index: 2;
+  }
+  .card.sel .num { display: grid; animation: pop .35s cubic-bezier(.2,1.8,.4,1); }
+  .card.shake { animation: shake .4s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px) rotate(-2deg); }
+    45% { transform: translateX(6px) rotate(2deg); } 70% { transform: translateX(-4px); } 88% { transform: translateX(4px); }
+  }
+
+  /* ---------- analyze ---------- */
+  .analyze-wrap { margin-top: auto; padding-top: 4px; position: relative; }
+  #analyze {
+    width: 100%; min-height: 58px; border-radius: 999px;
+    border: 3.5px solid #0d3550; font-size: 21px; font-weight: 900; letter-spacing: .6px;
+    background: #cfd8dc; color: #607d8b; box-shadow: 0 5px 0 rgba(13,53,80,.55);
+    transition: background .2s, color .2s, transform .1s;
+    touch-action: manipulation;
+  }
+  #analyze.ready {
+    background: linear-gradient(180deg, #ffb74d, #ff7043); color: #fff;
+    text-shadow: 1px 2px 0 rgba(120,40,0,.45);
+    box-shadow: 0 6px 0 rgba(13,53,80,.85);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  #analyze.ready:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(13,53,80,.85); }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 6px 0 rgba(13,53,80,.85), 0 0 0 0 rgba(255,145,0,.55); }
+    50% { box-shadow: 0 6px 0 rgba(13,53,80,.85), 0 0 0 9px rgba(255,145,0,0); }
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(96px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform: translate(-50%, 16px); z-index: 70;
+    background: #0d3550; color: #fff; font-weight: 800; font-size: 14.5px;
+    padding: 10px 18px; border-radius: 999px; border: 2.5px solid #fff;
+    box-shadow: 0 8px 22px rgba(13,53,80,.4); opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s; white-space: nowrap; max-width: 94vw;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ---------- result ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 80; display: none;
+    background: rgba(9,42,64,.55); backdrop-filter: blur(3px);
+    align-items: center; justify-content: center; padding: 16px;
+    padding-bottom: calc(16px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .overlay.open { display: flex; }
+  .sheet {
+    position: relative; width: min(460px, 100%); max-height: 92dvh; overflow-y: auto;
+    background: linear-gradient(180deg, #ffffff, #eaf9ff);
+    border: 4px solid #0d3550; border-radius: 28px;
+    box-shadow: 0 10px 0 rgba(13,53,80,.7), 0 30px 60px rgba(0,0,0,.35);
+    padding: 20px 20px 18px; text-align: center;
+    animation: sheet-in .45s cubic-bezier(.2,1.5,.35,1);
+  }
+  @keyframes sheet-in { from { transform: translateY(46px) scale(.9) rotate(-1.5deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  .sheet .close {
+    position: absolute; top: 10px; right: 10px; width: 38px; height: 38px;
+    border-radius: 50%; border: 2.5px solid #0d3550; background: #fff;
+    font-size: 16px; font-weight: 900; color: #0d3550; line-height: 1; z-index: 3;
+  }
+  .verdict-label { font-size: 14px; font-weight: 900; letter-spacing: 2.5px; color: #ff7043; margin: 0; }
+  .big-score {
+    font-size: clamp(76px, 22vw, 104px); font-weight: 900; line-height: 1; color: #0d3550;
+    text-shadow: 4px 4px 0 #ffd54f; margin: 2px 0 0; font-variant-numeric: tabular-nums;
+  }
+  .big-score small { font-size: .42em; }
+  .score-bar {
+    height: 16px; border: 3px solid #0d3550; border-radius: 999px; overflow: hidden;
+    background: #e3f2fd; margin: 10px 4px 14px;
+  }
+  .score-bar i {
+    display: block; height: 100%; width: 0; border-radius: 99px;
+    background: repeating-linear-gradient(45deg, #ff7043 0 14px, #ffa726 14px 28px);
+    transition: width .8s cubic-bezier(.2,.9,.3,1) .15s;
+  }
+  .title-badge {
+    display: inline-block; transform: rotate(-2deg);
+    background: linear-gradient(180deg, #7c4dff, #5e35b1); color: #fff;
+    font-size: clamp(21px, 6vw, 27px); font-weight: 900; line-height: 1.2;
+    padding: 9px 20px; border-radius: 16px; border: 3px solid #0d3550;
+    box-shadow: 3px 4px 0 rgba(13,53,80,.85);
+  }
+  .age-chip {
+    display: inline-block; margin-top: 13px; background: #fff3e0; color: #e65100;
+    border: 2.5px dashed #fb8c00; border-radius: 999px; padding: 4px 15px;
+    font-weight: 900; font-size: 15.5px;
+  }
+  .comment {
+    margin: 13px 2px 4px; font-size: 16.5px; font-weight: 700; line-height: 1.55; color: #1c4a66;
+  }
+  .picked-row { display: flex; justify-content: center; gap: 7px; margin: 14px 0 4px; flex-wrap: wrap; }
+  .picked-row .chip {
+    background: #fff; border: 2.5px solid #0d3550; border-radius: 14px;
+    padding: 5px 3px 4px; flex: 1 1 0; min-width: 0; box-shadow: 0 3px 0 rgba(13,53,80,.5);
+  }
+  .picked-row .chip .e { font-size: 26px; line-height: 1.15; display: block; }
+  .picked-row .chip .n { font-size: 10.5px; font-weight: 800; display: block; }
+  .result-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+  #shareX {
+    min-height: 56px; border-radius: 999px; border: 3.5px solid #0d3550;
+    background: #111; color: #fff; font-size: 19px; font-weight: 900;
+    box-shadow: 0 5px 0 rgba(13,53,80,.85); touch-action: manipulation;
+  }
+  #shareX:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(13,53,80,.85); }
+  #retry {
+    min-height: 52px; border-radius: 999px; border: 3.5px solid #0d3550;
+    background: #ffd54f; color: #0d3550; font-size: 18px; font-weight: 900;
+    box-shadow: 0 5px 0 rgba(13,53,80,.85); touch-action: manipulation;
+  }
+  #retry:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(13,53,80,.85); }
+  .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: 24px; z-index: 1; }
+  .confetti i {
+    position: absolute; top: -14px; width: 9px; height: 14px; border-radius: 2px;
+    animation: fall linear forwards;
+  }
+  @keyframes fall { to { transform: translateY(560px) rotate(640deg); opacity: .15; } }
+  .sheet > *:not(.confetti):not(.close) { position: relative; z-index: 2; }
+
+  @media (min-width: 720px) {
+    .fridge { width: 390px; }
+    .grid { gap: 10px; }
+    .card { min-height: 80px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1><span class="mag">🔍</span> <span id="appTitle">Fridge Detective</span></h1>
+      <p class="subtitle" id="subtitle"></p>
+    </div>
+    <nav class="langs" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="ja" aria-pressed="false">日本語</button>
+      <button type="button" data-lang="ko" aria-pressed="false">한국어</button>
+    </nav>
+  </header>
+
+  <div class="fridge-zone">
+    <div class="fridge" id="fridge">
+      <div class="cavity" id="cavity">
+        <div class="lamp"></div>
+        <div class="temp">-18° ❄</div>
+        <div class="shelf s1"></div>
+        <div class="shelf s2"></div>
+        <div class="crisper"></div>
+        <!-- slots injected by JS -->
+        <div class="scanline"></div>
+      </div>
+      <div class="door" aria-hidden="true">
+        <div class="pocket">🧴</div>
+        <div class="pocket">🥫</div>
+        <div class="pocket">🧃</div>
+      </div>
+      <div class="scan-label" id="scanLabel"></div>
+    </div>
+  </div>
+
+  <div class="counter" aria-live="polite">
+    <span class="dots" id="dots"><i></i><i></i><i></i><i></i><i></i></span>
+    <span id="counterText"></span>
+  </div>
+
+  <div class="grid" id="grid" role="group" aria-label="Fridge items"></div>
+
+  <div class="analyze-wrap">
+    <button type="button" id="analyze" disabled></button>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+  <div class="sheet" id="sheet">
+    <div class="confetti" id="confetti"></div>
+    <button type="button" class="close" id="closeResult" aria-label="Close">✕</button>
+    <p class="verdict-label" id="verdictLabel"></p>
+    <div class="big-score"><span id="scoreNum">0</span><small>%</small></div>
+    <div class="score-bar"><i id="scoreBar"></i></div>
+    <div><span class="title-badge" id="resultTitle"></span></div>
+    <div><span class="age-chip" id="ageChip"></span></div>
+    <p class="comment" id="comment"></p>
+    <div class="picked-row" id="pickedRow"></div>
+    <div class="result-btns">
+      <button type="button" id="shareX"></button>
+      <button type="button" id="retry"></button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= data ================= */
+var ITEMS = [
+  { id:"milk",    emoji:"🥛", tint:"#e1f5fe", score:64, tags:["staple","healthy"],            name:{en:"Milk",           ja:"牛乳",         ko:"우유"} },
+  { id:"egg",     emoji:"🥚", tint:"#fff8e1", score:70, tags:["staple","healthy"],            name:{en:"Eggs",           ja:"卵",           ko:"계란"} },
+  { id:"natto",   emoji:"🫘", tint:"#efebe9", score:78, tags:["fermented","healthy"],         name:{en:"Natto",          ja:"納豆",         ko:"낫토"} },
+  { id:"pudding", emoji:"🍮", tint:"#fff3e0", score:42, tags:["sweet"],                       name:{en:"Pudding",        ja:"プリン",       ko:"푸딩"} },
+  { id:"beer",    emoji:"🍺", tint:"#fffde7", score:36, tags:["adult","night"],               name:{en:"Beer",           ja:"ビール",       ko:"맥주"} },
+  { id:"veg",     emoji:"🥦", tint:"#e8f5e9", score:95, tags:["healthy","fresh"],             name:{en:"Vegetables",     ja:"野菜",         ko:"채소"} },
+  { id:"gyoza",   emoji:"🥟", tint:"#fce4ec", score:52, tags:["frozen","night","comfort"],    name:{en:"Frozen Gyoza",   ja:"冷凍餃子",     ko:"냉동 만두"} },
+  { id:"cake",    emoji:"🍰", tint:"#fce4ec", score:34, tags:["sweet","luxury"],              name:{en:"Cake",           ja:"ケーキ",       ko:"케이크"} },
+  { id:"tofu",    emoji:"🧈", tint:"#f1f8e9", score:84, tags:["staple","healthy"],            name:{en:"Tofu",           ja:"豆腐",         ko:"두부"} },
+  { id:"kimchi",  emoji:"🌶️", tint:"#ffebee", score:76, tags:["fermented","spicy","healthy"], name:{en:"Kimchi",         ja:"キムチ",       ko:"김치"} },
+  { id:"ice",     emoji:"🍦", tint:"#e3f2fd", score:26, tags:["sweet","frozen"],              name:{en:"Ice Cream",      ja:"アイス",       ko:"아이스크림"} },
+  { id:"mystery", emoji:"🫙", tint:"#ede7f6", score:4,  tags:["mystery","chaos"],             name:{en:"Mystery Tub",    ja:"謎のタッパー", ko:"미스터리 통"} }
+];
+var byId = {};
+ITEMS.forEach(function(it){ byId[it.id] = it; });
+
+var STR = {
+  en: {
+    title:"Fridge Detective",
+    subtitle:"Pick 5 things in your fridge. We judge your whole life. 🧊",
+    counter:function(n){ return n + " / 5 picked"; },
+    pickMore:function(n){ return "🔍 PICK " + n + " MORE"; },
+    analyze:"🔍 ANALYZE!",
+    scanning:"ANALYZING…",
+    maxToast:"Only 5! Tap a pick to swap it out.",
+    verdict:"— LIFE LEVEL —",
+    age:function(a){ return "🎂 Estimated life age: ≈ " + a; },
+    share:"𝕏 Share on X",
+    retry:"🔄 Retry",
+    shareText:function(score,title){
+      return "My fridge life level is " + score + "% — “" + title + "”! 🧊🔍\nPick 5 things in your fridge and get your life judged:\n#FridgeDetective #ブラウザゲーム";
+    }
+  },
+  ja: {
+    title:"冷蔵庫探偵",
+    subtitle:"冷蔵庫の中身を5つ選ぶだけ。生活を丸ごと診断します🧊",
+    counter:function(n){ return n + " / 5 選択中"; },
+    pickMore:function(n){ return "🔍 あと" + n + "つ選んで"; },
+    analyze:"🔍 診断する！",
+    scanning:"解析中…",
+    maxToast:"5つまで！入れ替えたい品をタップしてね",
+    verdict:"— 生活レベル —",
+    age:function(a){ return "🎂 推定生活年齢：約" + a + "歳"; },
+    share:"𝕏 Xでシェア",
+    retry:"🔄 もう一回",
+    shareText:function(score,title){
+      return "私の冷蔵庫・生活レベルは" + score + "%「" + title + "」でした！🧊🔍\n冷蔵庫の中身を5つ選ぶだけ診断👇\n#FridgeDetective #ブラウザゲーム";
+    }
+  },
+  ko: {
+    title:"냉장고 탐정",
+    subtitle:"냉장고 속 5개만 고르면 생활 전체를 진단해요 🧊",
+    counter:function(n){ return n + " / 5 선택 중"; },
+    pickMore:function(n){ return "🔍 " + n + "개 더 골라요"; },
+    analyze:"🔍 분석하기!",
+    scanning:"분석 중…",
+    maxToast:"5개까지만! 바꾸려면 고른 걸 눌러요",
+    verdict:"— 생활 레벨 —",
+    age:function(a){ return "🎂 추정 생활 나이: 약 " + a + "세"; },
+    share:"𝕏 X에 공유",
+    retry:"🔄 다시 하기",
+    shareText:function(score,title){
+      return "내 냉장고 생활 레벨은 " + score + "% — “" + title + "”! 🧊🔍\n냉장고 속 5개만 고르면 생활 진단 완료👇\n#FridgeDetective #ブラウザ게임";
+    }
+  }
+};
+
+/* Titles + decisive comments. {a}{b}{c} = first three picks, in current language. */
+var TITLES = {
+  chaos: {
+    name:{en:"Chaos Curator", ja:"カオスの学芸員", ko:"혼돈의 큐레이터"},
+    comment:{
+      en:["Sweet treats up front, a mystery in the back. With {a}, {b} and {c} on display, your fridge is less storage, more plot twist.",
+          "{a} says dessert, {b} says danger, {c} says “don't ask”. This fridge has lore, and you are its unreliable narrator."],
+      ja:["甘いものが前に、謎が奥に。{a}と{b}と{c}が並ぶ冷蔵庫は、保存庫というより伏線回収待ちの物語です。",
+          "{a}はデザート、{b}は危険信号、{c}は「聞くな」の顔。あなたの冷蔵庫には設定資料集が必要です。"],
+      ko:["앞에는 달콤함, 뒤에는 미스터리. {a}, {b}, {c}가 늘어선 냉장고는 보관함이 아니라 반전 드라마예요.",
+          "{a}는 디저트, {b}는 위험 신호, {c}는 “묻지 마” 표정. 이 냉장고엔 설정집이 필요해요."]
+    }
+  },
+  archaeologist: {
+    name:{en:"Brave Fridge Archaeologist", ja:"勇敢な冷蔵庫考古学者", ko:"용감한 냉장고 고고학자"},
+    comment:{
+      en:["Mostly sensible picks like {a} and {b}… and then one ancient artifact. You don't open that tub, you excavate it.",
+          "{a} and {c} prove you have your life together. The mystery tub proves every civilization leaves one unsolved ruin."],
+      ja:["{a}や{b}はまともなのに、ひとつだけ古代遺物が混ざっています。あれは開けるものではなく発掘するものです。",
+          "{a}と{c}で生活力は証明済み。謎のタッパーは、どの文明にも残る未解明の遺跡です。"],
+      ko:["{a}와 {b}는 멀쩡한데 고대 유물이 하나 섞여 있어요. 그건 여는 게 아니라 발굴하는 거예요.",
+          "{a}와 {c}로 생활력은 증명 완료. 미스터리 통은 모든 문명에 남는 미해결 유적이에요."]
+    }
+  },
+  coldcase: {
+    name:{en:"Cold Case Survivor", ja:"未解決事件の生存者", ko:"미제 사건 생존자"},
+    comment:{
+      en:["{a}, {b} and {c} — this isn't a fridge, it's evidence. Somewhere a detective just put down their coffee.",
+          "Beer for courage, a mystery tub for suspense. Between {a} and {c}, dinner is officially a cold case."],
+      ja:["{a}と{b}と{c}。これは冷蔵庫ではなく証拠品です。どこかで探偵がコーヒーを置きました。",
+          "勇気のビールと、サスペンスの謎タッパー。{a}から{c}まで、今夜の夕食は未解決事件です。"],
+      ko:["{a}, {b}, {c} — 이건 냉장고가 아니라 증거물이에요. 어딘가에서 탐정이 커피를 내려놓았어요.",
+          "용기의 맥주와 서스펜스의 미스터리 통. {a}부터 {c}까지, 오늘 저녁은 미제 사건이에요."]
+    }
+  },
+  keeper: {
+    name:{en:"Keeper of the Mystery Tub", ja:"謎タッパーの守護者", ko:"미스터리 통의 수호자"},
+    comment:{
+      en:["{a} and {b} are fine. But we both know which container runs this fridge, and it hasn't been opened since a previous era.",
+          "Every fridge has a boss level. Yours sits next to {a} and {c}, silently winning. Respect the tub. Fear the tub."],
+      ja:["{a}も{b}も問題ありません。でもこの冷蔵庫の主が誰かはお互い知っています。前の時代から開かれていない、あれです。",
+          "どの冷蔵庫にもラスボスがいます。あなたのラスボスは{a}と{c}の隣で静かに勝ち続けています。"],
+      ko:["{a}도 {b}도 괜찮아요. 하지만 이 냉장고의 주인이 누군지 서로 알잖아요. 전 시대부터 안 열린 그거요.",
+          "모든 냉장고엔 최종 보스가 있어요. 당신의 보스는 {a}와 {c} 옆에서 조용히 이기고 있어요."]
+    }
+  },
+  sugar: {
+    name:{en:"Sugar Royalty", ja:"砂糖王国の君主", ko:"설탕 왕국의 군주"},
+    comment:{
+      en:["{a}, {b}, {c} — your fridge runs on dessert and optimism. Vegetables have filed a missing-person report.",
+          "Three sweets walked into a fridge and declared it a kingdom. {a} wears the crown; {c} pays the sugar tax."],
+      ja:["{a}、{b}、{c}。あなたの冷蔵庫はデザートと楽観で動いています。野菜からは捜索願が出ています。",
+          "甘いものが3つ集まって王国を宣言しました。{a}が王冠をかぶり、{c}が砂糖税を払っています。"],
+      ko:["{a}, {b}, {c} — 냉장고가 디저트와 낙관으로 돌아가요. 채소는 실종 신고를 했어요.",
+          "단것 셋이 모여 왕국을 선포했어요. {a}가 왕관을 쓰고 {c}가 설탕세를 내요."]
+    }
+  },
+  ferment: {
+    name:{en:"Fermentation Master", ja:"発酵の達人", ko:"발효의 달인"},
+    comment:{
+      en:["{a} plus {b} plus {c}: your fridge doesn't store food, it cultivates it. Gut bacteria send their regards.",
+          "Fermented and proud. Between {a} and {c}, this fridge has more live cultures than most group chats."],
+      ja:["{a}に{b}に{c}。あなたの冷蔵庫は保存するのではなく育てています。腸内細菌からよろしくとのことです。",
+          "発酵まみれで誇らしい。{a}から{c}まで、この冷蔵庫の菌の活気は大抵のグループチャット以上です。"],
+      ko:["{a}에 {b}에 {c}까지. 냉장고가 보관하는 게 아니라 키우고 있어요. 장내 세균이 안부 전해요.",
+          "발효로 가득해 자랑스러워요. {a}부터 {c}까지, 이 냉장고의 균 활기는 웬만한 단톡방보다 높아요."]
+    }
+  },
+  izakaya: {
+    name:{en:"Home Izakaya Owner", ja:"自宅居酒屋の店主", ko:"집 이자카야 사장님"},
+    comment:{
+      en:["Beer, gyoza, kimchi — plus {a} and {c} for plausible deniability. Your fridge has a last-orders bell and it rings nightly.",
+          "{a}, {b}, {c}: the holy trinity of “just one more”. This fridge doesn't do dinner, it does a second venue."],
+      ja:["ビールに餃子にキムチ、言い訳用の{a}と{c}まで完備。あなたの冷蔵庫にはラストオーダーのベルが毎晩鳴ります。",
+          "{a}、{b}、{c}は「もう一杯」の三種の神器。この冷蔵庫は夕食ではなく二軒目を営業しています。"],
+      ko:["맥주에 만두에 김치, 변명용 {a}와 {c}까지 완비. 냉장고에서 매일 밤 라스트 오더 종이 울려요.",
+          "{a}, {b}, {c}는 “한 잔 더”의 삼신기. 이 냉장고는 저녁이 아니라 2차를 영업해요."]
+    }
+  },
+  midnight: {
+    name:{en:"Midnight Snack Baron", ja:"夜食の男爵", ko:"야식의 남작"},
+    comment:{
+      en:["{a}, {b} and {c} only come alive after 11pm. Your fridge keeps office hours for a very small, very hungry company.",
+          "This lineup was assembled by headlamp. {a} for the toast, {c} for the encore — sleep never stood a chance."],
+      ja:["{a}も{b}も{c}も、23時を過ぎてから本気を出します。あなたの冷蔵庫は小さくて腹ペコな会社の営業時間です。",
+          "この布陣は懐中電灯で組まれました。{a}で乾杯、{c}でアンコール。睡眠に勝ち目はありませんでした。"],
+      ko:["{a}도 {b}도 {c}도 밤 11시가 지나야 진심이 돼요. 냉장고는 작고 배고픈 회사의 영업시간이에요.",
+          "이 라인업은 손전등으로 짰어요. {a}로 건배, {c}로 앙코르. 수면은 이길 수 없었어요."]
+    }
+  },
+  breakfast: {
+    name:{en:"Breakfast Architect", ja:"朝食の建築家", ko:"아침 식사 건축가"},
+    comment:{
+      en:["{a}, {b}, {c} — mornings in this house are load-bearing. You don't wake up, you deploy breakfast.",
+          "Staples, greens, and a plan. With {a} and {c} on the blueprint, even Mondays arrive pre-assembled."],
+      ja:["{a}、{b}、{c}。この家の朝は構造計算済みです。目覚めるのではなく、朝食を展開しています。",
+          "定番と緑と計画性。{a}と{c}が図面にあるので、月曜日すら組み立て済みで届きます。"],
+      ko:["{a}, {b}, {c} — 이 집의 아침은 구조 계산 완료예요. 일어나는 게 아니라 아침을 전개해요.",
+          "기본템과 채소와 계획성. {a}와 {c}가 설계도에 있어서 월요일도 조립된 채로 와요."]
+    }
+  },
+  legend: {
+    name:{en:"Domestic Legend", ja:"生活のレジェンド", ko:"생활의 레전드"},
+    comment:{
+      en:["{a}, {b}, {c} — this fridge could host a cooking show. Somewhere, a nutritionist just shed a single proud tear.",
+          "Balanced, fresh, and suspiciously adult. Between {a} and {c}, your fridge has its life more together than most people."],
+      ja:["{a}、{b}、{c}。この冷蔵庫は料理番組の収録ができます。どこかで栄養士が誇らしげに涙を一筋流しました。",
+          "バランス良し、新鮮、大人すぎる。{a}から{c}まで、あなたの冷蔵庫は大抵の人間より生活が整っています。"],
+      ko:["{a}, {b}, {c} — 이 냉장고는 요리 방송 촬영이 가능해요. 어딘가에서 영양사가 자랑스럽게 눈물 한 방울 흘렸어요.",
+          "균형 좋고 신선하고 어른스러워요. {a}부터 {c}까지, 냉장고가 웬만한 사람보다 생활이 정돈됐어요."]
+    }
+  },
+  celebration: {
+    name:{en:"Celebration Goblin", ja:"お祝いゴブリン", ko:"축하 고블린"},
+    comment:{
+      en:["Cake and beer in the same fridge means every Tuesday is a potential party. {a} brought confetti; {c} brought excuses.",
+          "{a}, {b}, {c}: no occasion required. Your fridge celebrates first and invents the reason later."],
+      ja:["ケーキとビールが同居する冷蔵庫では、火曜日すらパーティーの予備日です。{a}が紙吹雪を、{c}が言い訳を持参しました。",
+          "{a}、{b}、{c}。理由は不要です。あなたの冷蔵庫は先に祝って、理由は後から考えます。"],
+      ko:["케이크와 맥주가 같이 사는 냉장고에선 화요일도 파티 예비일이에요. {a}는 색종이를, {c}는 핑계를 가져왔어요.",
+          "{a}, {b}, {c}: 이유는 필요 없어요. 냉장고는 먼저 축하하고 이유는 나중에 만들어요."]
+    }
+  },
+  freezer: {
+    name:{en:"Freezer Romantic", ja:"冷凍庫のロマンチスト", ko:"냉동실 로맨티스트"},
+    comment:{
+      en:["{a} and {c} are waiting patiently at -18°, like love letters you can microwave. Future-you says thanks.",
+          "Frozen now, feelings later. Between {a} and {b}, your fridge is a time capsule with excellent taste."],
+      ja:["{a}と{c}はマイナス18度で静かに待っています。電子レンジで温められるラブレターです。未来の自分が感謝しています。",
+          "今は冷凍、気持ちは後ほど。{a}と{b}の間で、あなたの冷蔵庫はセンスの良いタイムカプセルです。"],
+      ko:["{a}와 {c}는 영하 18도에서 조용히 기다려요. 전자레인지로 데울 수 있는 러브레터예요. 미래의 내가 고마워해요.",
+          "지금은 냉동, 마음은 나중에. {a}와 {b} 사이에서 냉장고는 센스 좋은 타임캡슐이에요."]
+    }
+  },
+  philosopher: {
+    name:{en:"Fridge Philosopher", ja:"冷蔵庫の哲学者", ko:"냉장고 철학자"},
+    comment:{
+      en:["{a}, {b}, {c} — neither feast nor famine. Your fridge asks the big questions, like “is this still good?”",
+          "A balanced fridge with one eyebrow raised. {a} is the thesis, {c} is the antithesis, dinner is the synthesis."],
+      ja:["{a}、{b}、{c}。ごちそうでも飢饉でもない。あなたの冷蔵庫は「これ、まだいける？」という大きな問いを投げかけます。",
+          "眉をひそめたバランス型。{a}が正、{c}が反、夕食が合です。"],
+      ko:["{a}, {b}, {c} — 잔치도 기근도 아니에요. 냉장고는 “이거 아직 먹어도 돼?”라는 큰 질문을 던져요.",
+          "눈썹을 치켜든 균형형. {a}가 정, {c}가 반, 저녁이 합이에요."]
+    }
+  },
+  strategist: {
+    name:{en:"Snack Strategist", ja:"おやつの戦略家", ko:"간식 전략가"},
+    comment:{
+      en:["{a}, {b}, {c} — not a meal plan, a snack offensive. Generals have won wars with less planning than this fridge.",
+          "Every item here has a mission and none of them is “balanced diet”. {a} leads, {c} covers the retreat."],
+      ja:["{a}、{b}、{c}。食事計画ではなくおやつ攻勢です。将軍たちはこれより少ない計画で戦争に勝ってきました。",
+          "全員に任務があり、誰の任務も「バランスの良い食事」ではありません。{a}が先鋒、{c}が殿です。"],
+      ko:["{a}, {b}, {c} — 식단 계획이 아니라 간식 공세예요. 장군들은 이보다 적은 계획으로 전쟁에서 이겼어요.",
+          "전부 임무가 있는데 누구의 임무도 “균형 잡힌 식사”가 아니에요. {a}가 선봉, {c}가 후위예요."]
+    }
+  },
+  disaster: {
+    name:{en:"Beautiful Disaster", ja:"美しき惨事", ko:"아름다운 참사"},
+    comment:{
+      en:["{a}, {b}, {c} — nutritionally, this fridge is a cry for help. Emotionally? A masterpiece. We salute it.",
+          "No plan survives contact with this fridge. {a} and {c} are just vibing in the cold, and honestly, same."],
+      ja:["{a}、{b}、{c}。栄養学的には救難信号、感情的には傑作です。敬礼します。",
+          "この冷蔵庫に計画は通用しません。{a}と{c}は冷気の中でただ漂っています。正直、共感しかありません。"],
+      ko:["{a}, {b}, {c} — 영양학적으로는 구조 신호, 감정적으로는 걸작이에요. 경례합니다.",
+          "이 냉장고엔 계획이 안 통해요. {a}와 {c}는 냉기 속에서 그냥 떠다녀요. 솔직히 공감돼요."]
+    }
+  }
+};
+
+/* ================= state ================= */
+var lang = "en";
+var selected = [];          // item ids, in pick order
+var lastResult = null;      // {score, titleKey, age, variant, ids}
+var analyzing = false;
+
+var $ = function(id){ return document.getElementById(id); };
+var gridEl = $("grid"), fridgeEl = $("fridge"), cavityEl = $("cavity"),
+    analyzeBtn = $("analyze"), counterText = $("counterText"),
+    dotsEl = $("dots"), toastEl = $("toast"), overlayEl = $("overlay");
+
+/* slots */
+var slotEls = [];
+for (var i = 0; i < 5; i++) {
+  var slot = document.createElement("div");
+  slot.className = "slot p" + i;
+  slot.innerHTML = '<div class="disc"></div><div class="tag"></div>';
+  cavityEl.appendChild(slot);
+  slotEls.push(slot);
+}
+
+/* cards */
+var cardEls = {};
+ITEMS.forEach(function(it){
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "card";
+  b.style.setProperty("--tint", it.tint);
+  b.setAttribute("aria-pressed", "false");
+  b.innerHTML = '<span class="num"></span><span class="emo">' + it.emoji + '</span><span class="nm"></span>';
+  b.addEventListener("click", function(){ toggle(it.id, b); });
+  gridEl.appendChild(b);
+  cardEls[it.id] = b;
+});
+
+/* ================= sound ================= */
+var audioCtx = null;
+function tone(freq, dur, type, delay, vol) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    var t = audioCtx.currentTime + (delay || 0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) { /* sound is optional */ }
+}
+function sndPick(n){ tone(520 + n * 90, 0.12, "triangle", 0, 0.14); tone(780 + n * 90, 0.1, "sine", 0.05, 0.08); }
+function sndDrop(){ tone(340, 0.12, "triangle", 0, 0.1); }
+function sndError(){ tone(160, 0.16, "square", 0, 0.06); tone(130, 0.18, "square", 0.09, 0.06); }
+function sndScan(){ [440, 587, 880].forEach(function(f, i){ tone(f, 0.14, "sine", i * 0.22, 0.09); }); }
+function sndResult(score){
+  var notes = score >= 60 ? [523, 659, 784, 1047] : [392, 494, 587, 784];
+  notes.forEach(function(f, i){ tone(f, 0.22, "triangle", i * 0.11, 0.13); });
+}
+
+/* ================= rendering ================= */
+function renderText() {
+  var s = STR[lang];
+  document.documentElement.lang = lang;
+  $("appTitle").textContent = s.title;
+  $("subtitle").textContent = s.subtitle;
+  $("scanLabel").textContent = "🔍 " + s.scanning;
+  document.querySelectorAll(".langs button").forEach(function(b){
+    b.setAttribute("aria-pressed", b.dataset.lang === lang ? "true" : "false");
+  });
+  ITEMS.forEach(function(it){
+    cardEls[it.id].querySelector(".nm").textContent = it.name[lang];
+  });
+  renderSelection();
+  if (lastResult && overlayEl.classList.contains("open")) renderResult(false);
+}
+
+function renderSelection(popIndex) {
+  var s = STR[lang];
+  counterText.textContent = s.counter(selected.length);
+  Array.prototype.forEach.call(dotsEl.children, function(d, i){
+    d.className = i < selected.length ? "on" : "";
+  });
+  ITEMS.forEach(function(it){
+    var idx = selected.indexOf(it.id);
+    var card = cardEls[it.id];
+    card.classList.toggle("sel", idx >= 0);
+    card.setAttribute("aria-pressed", idx >= 0 ? "true" : "false");
+    if (idx >= 0) card.querySelector(".num").textContent = idx + 1;
+  });
+  slotEls.forEach(function(slot, i){
+    var disc = slot.querySelector(".disc"), tag = slot.querySelector(".tag");
+    if (i < selected.length) {
+      var it = byId[selected[i]];
+      disc.textContent = it.emoji;
+      tag.textContent = it.name[lang];
+      slot.classList.add("filled");
+      if (i === popIndex) {
+        slot.classList.remove("pop"); void slot.offsetWidth; slot.classList.add("pop");
+      }
+    } else {
+      disc.textContent = "";
+      tag.textContent = "";
+      slot.classList.remove("filled", "pop");
+    }
+  });
+  var remain = 5 - selected.length;
+  analyzeBtn.disabled = remain !== 0 || analyzing;
+  analyzeBtn.classList.toggle("ready", remain === 0 && !analyzing);
+  analyzeBtn.textContent = remain === 0 ? s.analyze : s.pickMore(remain);
+}
+
+var toastTimer = null;
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 1600);
+}
+
+/* ================= interaction ================= */
+function flyToFridge(fromEl, emoji, slotIndex) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var from = fromEl.querySelector(".emo").getBoundingClientRect();
+  var to = slotEls[slotIndex].querySelector(".disc").getBoundingClientRect();
+  var flyer = document.createElement("div");
+  flyer.className = "flyer";
+  flyer.textContent = emoji;
+  flyer.style.left = (from.left + from.width / 2 - 17) + "px";
+  flyer.style.top = (from.top + from.height / 2 - 17) + "px";
+  document.body.appendChild(flyer);
+  var dx = (to.left + to.width / 2) - (from.left + from.width / 2);
+  var dy = (to.top + to.height / 2) - (from.top + from.height / 2);
+  var anim = flyer.animate([
+    { transform: "translate(0,0) scale(1) rotate(0deg)", opacity: 1 },
+    { transform: "translate(" + dx * 0.55 + "px," + (dy * 0.55 - 46) + "px) scale(1.35) rotate(-12deg)", opacity: 1, offset: 0.55 },
+    { transform: "translate(" + dx + "px," + dy + "px) scale(0.9) rotate(6deg)", opacity: 0.9 }
+  ], { duration: 420, easing: "cubic-bezier(.25,.8,.35,1)" });
+  anim.onfinish = function(){ flyer.remove(); };
+  setTimeout(function(){ if (flyer.parentNode) flyer.remove(); }, 600);
+}
+
+function toggle(id, cardEl) {
+  if (analyzing) return;
+  var idx = selected.indexOf(id);
+  if (idx >= 0) {
+    selected.splice(idx, 1);
+    sndDrop();
+    renderSelection();
+    return;
+  }
+  if (selected.length >= 5) {
+    cardEl.classList.remove("shake"); void cardEl.offsetWidth; cardEl.classList.add("shake");
+    if (navigator.vibrate) navigator.vibrate(70);
+    sndError();
+    toast(STR[lang].maxToast);
+    return;
+  }
+  selected.push(id);
+  sndPick(selected.length);
+  if (navigator.vibrate) navigator.vibrate(15);
+  renderSelection(selected.length - 1);
+  flyToFridge(cardEl, byId[id].emoji, selected.length - 1);
+}
+
+document.querySelectorAll(".langs button").forEach(function(b){
+  b.addEventListener("click", function(){
+    if (lang === b.dataset.lang) return;
+    lang = b.dataset.lang;
+    tone(660, 0.08, "sine", 0, 0.07);
+    renderText();
+  });
+});
+
+/* ================= scoring ================= */
+function hashIds(ids) {
+  var h = 0, str = ids.slice().sort().join(",");
+  for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+  return h;
+}
+function computeResult(ids) {
+  var items = ids.map(function(id){ return byId[id]; });
+  var tags = {};
+  items.forEach(function(it){ it.tags.forEach(function(t){ tags[t] = (tags[t] || 0) + 1; }); });
+  var has = function(id){ return ids.indexOf(id) >= 0; };
+
+  var avg = items.reduce(function(sum, it){ return sum + it.score; }, 0) / items.length;
+  var score = avg;
+  if ((tags.healthy || 0) >= 4) score += 8; else if ((tags.healthy || 0) === 3) score += 4;
+  if ((tags.staple || 0) >= 3) score += 5;
+  if ((tags.fermented || 0) >= 2) score += 6;
+  if (has("veg") && (tags.staple || 0) >= 2) score += 3;
+  if ((tags.sweet || 0) >= 3) score -= 10; else if ((tags.sweet || 0) === 2) score -= 3;
+  if (has("mystery")) score -= 8;
+  if ((tags.night || 0) >= 2 && has("beer")) score -= 3;
+  score += (hashIds(ids) % 7) - 3;                    /* deterministic spread */
+  score = Math.max(3, Math.min(99, Math.round(score)));
+
+  var titleKey;
+  if (has("mystery") && (tags.sweet || 0) >= 2) titleKey = "chaos";
+  else if (has("mystery") && has("beer")) titleKey = "coldcase";
+  else if (has("mystery") && (tags.healthy || 0) >= 3) titleKey = "archaeologist";
+  else if (has("mystery")) titleKey = "keeper";
+  else if ((tags.sweet || 0) >= 3) titleKey = "sugar";
+  else if (has("beer") && has("gyoza") && has("kimchi")) titleKey = "izakaya";
+  else if (has("beer") && has("gyoza")) titleKey = "midnight";
+  else if ((tags.fermented || 0) >= 2 && (tags.healthy || 0) >= 3) titleKey = "ferment";
+  else if ((tags.staple || 0) >= 3 && has("veg")) titleKey = "breakfast";
+  else if ((tags.healthy || 0) >= 4) titleKey = "legend";
+  else if (has("cake") && has("beer")) titleKey = "celebration";
+  else if (has("gyoza") && has("ice")) titleKey = "freezer";
+  else if (score >= 52) titleKey = "philosopher";
+  else if (score >= 35) titleKey = "strategist";
+  else titleKey = "disaster";
+
+  var age = 14 + score * 0.38
+    + (has("beer") ? 6 : 0)
+    + (tags.fermented || 0) * 2
+    - (tags.sweet || 0) * 3
+    - (has("mystery") ? 2 : 0);
+  age = Math.max(9, Math.min(67, Math.round(age)));
+
+  return {
+    score: score, titleKey: titleKey, age: age,
+    variant: hashIds(ids) % 2, ids: ids.slice()
+  };
+}
+
+/* ================= result ================= */
+function renderResult(animate) {
+  var s = STR[lang], r = lastResult;
+  var title = TITLES[r.titleKey];
+  $("verdictLabel").textContent = s.verdict;
+  $("resultTitle").textContent = title.name[lang];
+  $("ageChip").textContent = s.age(r.age);
+  var names = r.ids.map(function(id){ return byId[id].name[lang]; });
+  $("comment").textContent = title.comment[lang][r.variant]
+    .replace("{a}", names[0]).replace("{b}", names[1]).replace("{c}", names[2]);
+  $("pickedRow").innerHTML = r.ids.map(function(id){
+    var it = byId[id];
+    return '<span class="chip"><span class="e">' + it.emoji + '</span><span class="n">' + it.name[lang] + "</span></span>";
+  }).join("");
+  $("shareX").textContent = s.share;
+  $("retry").textContent = s.retry;
+
+  var numEl = $("scoreNum"), barEl = $("scoreBar");
+  if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    numEl.textContent = r.score;
+    barEl.style.width = r.score + "%";
+    return;
+  }
+  barEl.style.width = "0";
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){
+    barEl.style.width = r.score + "%";
+  }); });
+  var start = null;
+  function step(ts) {
+    if (!start) start = ts;
+    var p = Math.min(1, (ts - start) / 750);
+    var eased = 1 - Math.pow(1 - p, 3);
+    numEl.textContent = Math.round(r.score * eased);
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+function confettiBurst() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var box = $("confetti");
+  box.innerHTML = "";
+  var colors = ["#ff7043", "#ffd54f", "#4dd0e1", "#ba68c8", "#81c784", "#f06292"];
+  for (var i = 0; i < 30; i++) {
+    var p = document.createElement("i");
+    p.style.left = (Math.random() * 100) + "%";
+    p.style.background = colors[i % colors.length];
+    p.style.animationDuration = (0.9 + Math.random() * 0.9) + "s";
+    p.style.animationDelay = (Math.random() * 0.35) + "s";
+    if (Math.random() < 0.4) p.style.borderRadius = "50%";
+    box.appendChild(p);
+  }
+  setTimeout(function(){ box.innerHTML = ""; }, 2600);
+}
+
+analyzeBtn.addEventListener("click", function(){
+  if (selected.length !== 5 || analyzing) return;
+  analyzing = true;
+  renderSelection();
+  fridgeEl.classList.add("scanning");
+  if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+  sndScan();
+  setTimeout(function(){
+    fridgeEl.classList.remove("scanning");
+    analyzing = false;
+    lastResult = computeResult(selected);
+    renderSelection();
+    renderResult(true);
+    overlayEl.classList.add("open");
+    confettiBurst();
+    sndResult(lastResult.score);
+    if (navigator.vibrate) navigator.vibrate(40);
+  }, 1150);
+});
+
+$("shareX").addEventListener("click", function(){
+  if (!lastResult) return;
+  var text = STR[lang].shareText(lastResult.score, TITLES[lastResult.titleKey].name[lang]);
+  window.open("https://x.com/intent/post?text=" + encodeURIComponent(text), "_blank", "noopener");
+});
+$("retry").addEventListener("click", function(){
+  overlayEl.classList.remove("open");
+  selected = [];
+  lastResult = null;
+  tone(440, 0.1, "triangle", 0, 0.09);
+  renderSelection();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+$("closeResult").addEventListener("click", function(){
+  overlayEl.classList.remove("open");
+});
+overlayEl.addEventListener("click", function(e){
+  if (e.target === overlayEl) overlayEl.classList.remove("open");
+});
+
+renderText();
+</script>
+</body>
+</html>
